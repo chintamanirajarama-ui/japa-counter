@@ -32,11 +32,24 @@ label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}input{wi
 <label>Date</label><input id="date" type="date">
 <label>Number of Japa chanted</label><input id="count" type="number" min="1" inputmode="numeric" placeholder="e.g. 10800">
 <div class="quick">
-<button onclick="setCount(108)">108</button><button onclick="setCount(1008)">1,008</button><button onclick="setCount(10008)">10,008</button><button onclick="setCount(100008)">100,008</button>
+<button onclick="setCount(108)">108</button>
+<button onclick="setCount(216)">216</button>
+<button onclick="setCount(1080)">1,080</button>
 </div>
-<button class="primary" onclick="addEntry()">Add Japa</button></div>
+<button class="primary" onclick="addEntry()">Add Japa</button>
+<button class="danger" style="width:100%;margin-top:8px" onclick="resetToday()">↺ Reset Today</button>
+<div class="small" style="margin-top:6px">Reset Today removes all entries recorded for the selected date.</div></div>
 
 <div class="card target"><div><b>🎯 Japa Target</b><div class="small" id="targetText">No target set</div></div><button onclick="setTarget()">Set Target</button></div>
+<div class="card">
+<h3 style="margin:0 0 8px">💾 Backup & Restore</h3>
+<div class="small" style="margin-bottom:10px">Save your Japa history to a file, or restore a previous backup.</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+<button onclick="backupData()">⬇ Backup</button>
+<button onclick="document.getElementById('restoreFile').click()">⬆ Restore</button>
+</div>
+<input id="restoreFile" type="file" accept=".json,application/json" style="display:none" onchange="restoreData(event)">
+</div>
 <div class="card"><div class="tabs"><button id="dailyTab" class="active" onclick="showTab('daily')">Daily History</button><button id="monthlyTab" onclick="showTab('monthly')">Monthly History</button></div><div id="history"></div></div>
 </div>
 <script>
@@ -52,6 +65,15 @@ function addEntry(){
  let c=parseInt($('count').value,10),d=$('date').value;
  if(!d||!c||c<1){alert('Please enter a date and Japa count.');return}
  data.entries.push({date:d,count:c});$('count').value='';save()
+}
+function resetToday(){
+ let d=$('date').value;
+ let existing=data.entries.filter(e=>e.date===d).reduce((a,e)=>a+e.count,0);
+ if(!existing){alert('There is no Japa recorded for this date.');return}
+ if(confirm('Reset all Japa recorded for '+d+'? This cannot be undone.')){
+   data.entries=data.entries.filter(e=>e.date!==d);
+   save();
+ }
 }
 function setTarget(){
  let old=data.target||0, v=prompt('Enter your lifetime Japa target (enter 0 to remove it):',old||'1000000');
@@ -81,6 +103,42 @@ function showTab(tab){
   for(const m of keys){let [y,mo]=m.split('-');let name=new Date(Number(y),Number(mo)-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});let row=document.createElement('div');row.className='row';row.innerHTML=`<div><div class="date">${name}</div><div class="small">Monthly total</div></div><div class="total">${fmt(t.byMonth[m])}</div>`;h.appendChild(row)}
  }
 }
+function backupData(){
+ const payload={
+   app:"Japa Counter",
+   version:"1.2",
+   exportedAt:new Date().toISOString(),
+   entries:data.entries,
+   target:data.target||0
+ };
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download="japa-counter-backup-"+today()+".json";
+ document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+function restoreData(event){
+ const file=event.target.files&&event.target.files[0];
+ if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{
+   try{
+     const p=JSON.parse(reader.result);
+     if(!p || !Array.isArray(p.entries)) throw new Error("Invalid backup");
+     if(confirm("Restore this backup? Your current Japa data on this device will be replaced.")){
+       data.entries=p.entries.filter(e=>e && typeof e.date==="string" && Number.isFinite(Number(e.count)) && Number(e.count)>0)
+         .map(e=>({date:e.date,count:Number(e.count)}));
+       data.target=Number(p.target)||0;
+       save();
+       alert("Japa data restored successfully.");
+     }
+   }catch(e){alert("This file is not a valid Japa Counter backup.");}
+   event.target.value="";
+ };
+ reader.readAsText(file);
+}
+
 function editDay(d){
  let t=totals(),v=prompt('Set the total Japa for '+d+'. Enter 0 to delete the day.',t.byDay[d]);
  if(v===null)return;v=parseInt(v,10)||0;data.entries=data.entries.filter(e=>e.date!==d);if(v>0)data.entries.push({date:d,count:v});save()

@@ -1,5 +1,18 @@
 {
-"name":"Japa Counter","short_name":"Japa Counter","start_url":".","display":"standalone",
-"background_color":"#f7f3fa","theme_color":"#6f42a8","description":"Offline daily and monthly Japa counter",
-"icons":[]
+  "name": "Japa Counter",
+  "short_name": "Japa Counter",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f3fa",
+  "theme_color": "#6f42a8",
+  "description": "Offline daily, monthly and lifetime Japa counter",
+  "icons": [
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }
