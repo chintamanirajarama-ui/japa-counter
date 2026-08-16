@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#6f42a8">
+<link rel="manifest" href="manifest.json">
+<title>Japa Counter</title>
+<style>
+:root{--p:#6f42a8;--p2:#8b5fc0;--bg:#f7f3fa;--card:#fff;--text:#30283a;--muted:#766c80;--line:#e7deeb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+.app{max-width:720px;margin:auto;padding:18px 14px 40px}.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+h1{font-size:25px;margin:0;color:var(--p)}.sub{color:var(--muted);font-size:13px;margin-top:3px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px;margin:12px 0;box-shadow:0 3px 14px #4b2b6010}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{text-align:center;background:#fbf9fc;border-radius:14px;padding:12px 4px}.num{font-size:21px;font-weight:800;color:var(--p)}.lab{font-size:11px;color:var(--muted)}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}input{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}button{border:0;border-radius:12px;padding:12px;font:inherit;font-weight:650;background:#eee6f5;color:var(--p);cursor:pointer}.primary{background:var(--p);color:#fff;width:100%;margin-top:8px}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px}.tabs button.active{background:var(--p);color:#fff}
+.row{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:12px 0}.row:first-child{border-top:0}.date{font-weight:700}.small{font-size:11px;color:var(--muted)}.total{font-weight:800;color:var(--p);font-size:17px}
+.target{display:flex;justify-content:space-between;align-items:center}.bar{height:9px;background:#eee6f5;border-radius:9px;overflow:hidden;margin-top:10px}.fill{height:100%;background:var(--p2);width:0}
+.empty{color:var(--muted);font-size:13px;padding:12px 0}.danger{background:#f9e5e5;color:#a33}.icon{font-size:22px}
+</style></head>
+<body>
+<div class="app">
+<div class="head"><div><h1>🙏 Japa Counter</h1><div class="sub">Your daily practice, beautifully counted</div></div><div class="icon">📿</div></div>
+<div class="card"><div class="stats">
+<div class="stat"><div class="lab">TODAY</div><div class="num" id="today">0</div></div>
+<div class="stat"><div class="lab">THIS MONTH</div><div class="num" id="month">0</div></div>
+<div class="stat"><div class="lab">LIFETIME</div><div class="num" id="life">0</div></div>
+</div></div>
+
+<div class="card"><h3 style="margin:0">Add Japa</h3>
+<label>Date</label><input id="date" type="date">
+<label>Number of Japa chanted</label><input id="count" type="number" min="1" inputmode="numeric" placeholder="e.g. 10800">
+<div class="quick">
+<button onclick="setCount(108)">108</button><button onclick="setCount(1008)">1,008</button><button onclick="setCount(10008)">10,008</button><button onclick="setCount(100008)">100,008</button>
+</div>
+<button class="primary" onclick="addEntry()">Add Japa</button></div>
+
+<div class="card target"><div><b>🎯 Japa Target</b><div class="small" id="targetText">No target set</div></div><button onclick="setTarget()">Set Target</button></div>
+<div class="card"><div class="tabs"><button id="dailyTab" class="active" onclick="showTab('daily')">Daily History</button><button id="monthlyTab" onclick="showTab('monthly')">Monthly History</button></div><div id="history"></div></div>
+</div>
+<script>
+const KEY='japaCounterDataV1';
+let data=JSON.parse(localStorage.getItem(KEY)||'{"entries":[],"target":0}');
+const $=id=>document.getElementById(id);
+const today=()=>new Date().toISOString().slice(0,10);
+$('date').value=today();
+function fmt(n){return Number(n||0).toLocaleString('en-IN')}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function setCount(n){$('count').value=n}
+function addEntry(){
+ let c=parseInt($('count').value,10),d=$('date').value;
+ if(!d||!c||c<1){alert('Please enter a date and Japa count.');return}
+ data.entries.push({date:d,count:c});$('count').value='';save()
+}
+function setTarget(){
+ let old=data.target||0, v=prompt('Enter your lifetime Japa target (enter 0 to remove it):',old||'1000000');
+ if(v!==null){v=parseInt(v,10)||0;data.target=Math.max(0,v);save()}
+}
+function totals(){
+ let byDay={},byMonth={};
+ for(const e of data.entries){byDay[e.date]=(byDay[e.date]||0)+e.count;let m=e.date.slice(0,7);byMonth[m]=(byMonth[m]||0)+e.count}
+ return {byDay,byMonth,life:data.entries.reduce((a,e)=>a+e.count,0)}
+}
+function render(){
+ let t=totals(),d=today(),m=d.slice(0,7);
+ $('today').textContent=fmt(t.byDay[d]);$('month').textContent=fmt(t.byMonth[m]);$('life').textContent=fmt(t.life);
+ if(data.target){let p=Math.min(100,t.life/data.target*100);$('targetText').innerHTML=`${fmt(t.life)} / ${fmt(data.target)} • ${p.toFixed(1)}%<div class="bar"><div class="fill" style="width:${p}%"></div></div>`}else $('targetText').textContent='No target set';
+ showTab(window.currentTab||'daily')
+}
+function showTab(tab){
+ window.currentTab=tab;$('dailyTab').classList.toggle('active',tab==='daily');$('monthlyTab').classList.toggle('active',tab==='monthly');
+ let t=totals(), h=$('history');h.innerHTML='';
+ if(tab==='daily'){
+  let keys=Object.keys(t.byDay).sort().reverse();
+  if(!keys.length){h.innerHTML='<div class="empty">No daily entries yet.</div>';return}
+  for(const d of keys){let row=document.createElement('div');row.className='row';row.innerHTML=`<div><div class="date">${new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}</div><div class="small">Daily total</div></div><div><span class="total">${fmt(t.byDay[d])}</span> <button onclick="editDay('${d}')">Edit</button></div>`;h.appendChild(row)}
+ }else{
+  let keys=Object.keys(t.byMonth).sort().reverse();
+  if(!keys.length){h.innerHTML='<div class="empty">No monthly history yet.</div>';return}
+  for(const m of keys){let [y,mo]=m.split('-');let name=new Date(Number(y),Number(mo)-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});let row=document.createElement('div');row.className='row';row.innerHTML=`<div><div class="date">${name}</div><div class="small">Monthly total</div></div><div class="total">${fmt(t.byMonth[m])}</div>`;h.appendChild(row)}
+ }
+}
+function editDay(d){
+ let t=totals(),v=prompt('Set the total Japa for '+d+'. Enter 0 to delete the day.',t.byDay[d]);
+ if(v===null)return;v=parseInt(v,10)||0;data.entries=data.entries.filter(e=>e.date!==d);if(v>0)data.entries.push({date:d,count:v});save()
+}
+render();
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script>
+</body></html>
